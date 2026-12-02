@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A cadeia de tarefas · Tecnologia e Sociedade</title>
+<style>
+  :root { --azul:#1F4E79; --claro:#E8F0F8; }
+  body { font-family: Georgia, serif; max-width: 860px; margin: 0 auto; padding: 16px; color:#1a1a1a; line-height:1.5; }
+  h1, h2, button { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1 { color: var(--azul); font-size: 1.6em; margin-bottom: 4px; }
+  .fina { color:#555; margin-top:0; }
+  .quadro { background: var(--claro); border-left: 5px solid var(--azul); padding: 10px 14px; margin: 14px 0; }
+  textarea { width: 100%; box-sizing: border-box; height: 640px; font-family: Menlo, Consolas, monospace; font-size: 14px; padding: 10px; border:1px solid #a6b8cc; border-radius:4px; }
+  pre { background:#111; color:#e8e8e8; padding: 12px; border-radius:4px; min-height: 120px; white-space: pre-wrap; font-family: Menlo, Consolas, monospace; font-size: 14px; }
+  button { background: var(--azul); color:white; border:0; padding: 10px 18px; border-radius:4px; font-size: 1em; margin: 6px 6px 6px 0; cursor:pointer; }
+  button.sec { background:#7f8c99; }
+  button:disabled { opacity: .5; }
+  #status { font-family: "Helvetica Neue", Arial, sans-serif; font-size: .9em; color:#555; }
+  footer { margin-top: 24px; font-size:.85em; color:#666; }
+</style>
+</head>
+<body>
+<h1>A cadeia de tarefas</h1>
+<p class="fina">Tecnologia e Sociedade · Volume 2 · Capítulo 3</p>
+<div class="quadro">
+  <strong>Como usar.</strong> O código abaixo é Python de verdade e roda aqui mesmo, no navegador, sem cadastro.
+  Escolha a profissão na linha <code>tarefas = </code> (<code>professor</code> ou <code>tutor</code>) e decida quem faz cada tarefa na linha <code>quem_faz</code>, trocando <code>"H"</code> (humano) por <code>"IA"</code>. Depois clique em <strong>Executar</strong>. No projeto, você pode criar a lista de tarefas de outra profissão, copiando o mesmo formato.
+  Se algo der errado, clique em <strong>Restaurar o original</strong>. As profissões e os tempos são exemplos simplificados.
+</div>
+<p id="status">Carregando o Python… (na primeira vez pode levar alguns segundos)</p>
+<textarea id="codigo" spellcheck="false"># Laboratório: a cadeia de tarefas (modelo simplificado)
+# Cada tarefa: (nome, minutos se um humano fizer, minutos se a IA fizer, a IA consegue?)
+# &quot;sim&quot; = a IA faz bem   &quot;parcial&quot; = faz, mas um humano precisa corrigir   &quot;não&quot; = não consegue
+
+professor = [
+    (&quot;Definir tema e objetivos da aula&quot;,   20,  2, &quot;parcial&quot;),
+    (&quot;Pesquisar e reunir fontes&quot;,          60,  5, &quot;sim&quot;),
+    (&quot;Montar os slides&quot;,                   90,  5, &quot;sim&quot;),
+    (&quot;Criar a lista de exercícios&quot;,        40,  3, &quot;sim&quot;),
+    (&quot;Dar a aula para a turma&quot;,           100,  0, &quot;não&quot;),
+    (&quot;Corrigir os exercícios&quot;,            120, 10, &quot;parcial&quot;),
+    (&quot;Conversar com quem teve dificuldade&quot;, 60, 0, &quot;não&quot;),
+]
+
+tutor = [
+    (&quot;Ouvir a dúvida do aluno&quot;,                10, 0, &quot;não&quot;),
+    (&quot;Preparar uma explicação&quot;,                15, 1, &quot;sim&quot;),
+    (&quot;Perceber se o aluno entendeu&quot;,           10, 0, &quot;não&quot;),
+    (&quot;Escolher um exercício adequado&quot;,         10, 1, &quot;sim&quot;),
+    (&quot;Acompanhar o aluno resolvendo&quot;,          20, 0, &quot;não&quot;),
+    (&quot;Ajustar a explicação ao erro do aluno&quot;,  15, 1, &quot;sim&quot;),
+    (&quot;Registrar o progresso da aula&quot;,          10, 1, &quot;sim&quot;),
+]
+
+# ESCOLHA A PROFISSÃO (professor ou tutor)
+tarefas = professor
+
+# QUEM FAZ CADA TAREFA? &quot;H&quot; = humano, &quot;IA&quot; = inteligência artificial
+# (uma letra para cada tarefa, na mesma ordem da lista)
+quem_faz = [&quot;H&quot;, &quot;H&quot;, &quot;H&quot;, &quot;H&quot;, &quot;H&quot;, &quot;H&quot;, &quot;H&quot;]
+
+# Minutos que um humano leva para conferir cada trecho feito pela IA
+CUSTO_REVISAO = 10
+
+# ---------------- a simulação ----------------
+# Se a IA recebe uma tarefa que não consegue fazer, um humano precisa assumir.
+# Quem de fato executa cada tarefa:
+executor = []
+for i, t in enumerate(tarefas):
+    if quem_faz[i] == &quot;IA&quot; and t[3] != &quot;não&quot;:
+        executor.append(&quot;IA&quot;)
+    else:
+        executor.append(&quot;H&quot;)
+
+tempo_humano = 0
+tempo_ia = 0
+revisoes = 0
+quebras = 0
+for i, (nome, t_humano, t_ia, consegue) in enumerate(tarefas):
+    if quem_faz[i] == &quot;IA&quot; and consegue == &quot;não&quot;:
+        quebras += 1
+        tempo_humano += t_humano + CUSTO_REVISAO
+        print(f&quot;  IA  {nome:&lt;40} A IA NÃO CONSEGUE: a cadeia quebra.&quot;)
+        print(f&quot;      Um humano descobre o problema ({CUSTO_REVISAO} min) e refaz a tarefa ({t_humano} min)&quot;)
+    elif executor[i] == &quot;H&quot;:
+        tempo_humano += t_humano
+        print(f&quot;  H   {nome:&lt;40} {t_humano:&gt;4} min (humano)&quot;)
+    else:
+        tempo_ia += t_ia
+        extra = t_humano // 2 if consegue == &quot;parcial&quot; else 0
+        tempo_humano += extra
+        print(f&quot;  IA  {nome:&lt;40} {t_ia:&gt;4} min (IA)&quot; + (f&quot; + {extra} min de correção humana&quot; if extra else &quot;&quot;))
+    # Fim de um trecho da IA: o trabalho volta para um humano conferir
+    proximo = executor[i + 1] if i + 1 &lt; len(tarefas) else &quot;H&quot;
+    if executor[i] == &quot;IA&quot; and proximo == &quot;H&quot;:
+        revisoes += 1
+        tempo_humano += CUSTO_REVISAO
+        print(f&quot;      &gt;&gt; passagem IA -&gt; humano: revisão de {CUSTO_REVISAO} min&quot;)
+
+tudo_humano = sum(t[1] for t in tarefas)
+print()
+print(f&quot;Passagens da IA para o humano: {revisoes}   Cadeias quebradas: {quebras}&quot;)
+print(f&quot;Tempo de trabalho humano: {tempo_humano} min (antes: {tudo_humano} min)&quot;)
+print(f&quot;Tempo economizado: {tudo_humano - tempo_humano} min &quot;
+      f&quot;({100 * (tudo_humano - tempo_humano) / tudo_humano:.0f}%)&quot;)
+</textarea>
+<div>
+  <button id="executar" disabled>Executar</button>
+  <button id="restaurar" class="sec">Restaurar o original</button>
+</div>
+<h2>Resultado</h2>
+<pre id="saida"></pre>
+<footer>Laboratório Tecnologia e Sociedade · O Python roda no seu aparelho com o Pyodide; nada é enviado a nenhum servidor.</footer>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+  const original = document.getElementById('codigo').value;
+  const saida = document.getElementById('saida');
+  const status = document.getElementById('status');
+  const botao = document.getElementById('executar');
+  let py = null;
+  (async () => {
+    try {
+      py = await loadPyodide();
+      status.textContent = 'Python pronto. Faça suas alterações e clique em Executar.';
+      botao.disabled = false;
+    } catch (e) {
+      status.textContent = 'Não foi possível carregar o Python. Verifique a conexão e recarregue a página.';
+    }
+  })();
+  botao.onclick = async () => {
+    saida.textContent = '';
+    let texto = '';
+    py.setStdout({ batched: (s) => { texto += s + '\n'; } });
+    py.setStderr({ batched: (s) => { texto += s + '\n'; } });
+    try {
+      await py.runPythonAsync(document.getElementById('codigo').value);
+    } catch (e) {
+      const linhas = String(e).trim().split('\n');
+      texto += '\nERRO: ' + linhas[linhas.length - 1] + '\nConfira se você apagou algum símbolo sem querer.';
+    }
+    saida.textContent = texto;
+  };
+  document.getElementById('restaurar').onclick = () => {
+    document.getElementById('codigo').value = original; saida.textContent = '';
+  };
+</script>
+</body>
+</html>
