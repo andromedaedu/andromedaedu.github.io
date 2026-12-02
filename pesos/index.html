@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O algoritmo de seleção · Tecnologia e Sociedade</title>
+<style>
+  :root { --azul:#1F4E79; --claro:#E8F0F8; }
+  body { font-family: Georgia, serif; max-width: 860px; margin: 0 auto; padding: 16px; color:#1a1a1a; line-height:1.5; }
+  h1, h2, button { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1 { color: var(--azul); font-size: 1.6em; margin-bottom: 4px; }
+  .fina { color:#555; margin-top:0; }
+  .quadro { background: var(--claro); border-left: 5px solid var(--azul); padding: 10px 14px; margin: 14px 0; }
+  textarea { width: 100%; box-sizing: border-box; height: 460px; font-family: Menlo, Consolas, monospace; font-size: 14px; padding: 10px; border:1px solid #a6b8cc; border-radius:4px; }
+  pre { background:#111; color:#e8e8e8; padding: 12px; border-radius:4px; min-height: 120px; white-space: pre-wrap; font-family: Menlo, Consolas, monospace; font-size: 14px; }
+  button { background: var(--azul); color:white; border:0; padding: 10px 18px; border-radius:4px; font-size: 1em; margin: 6px 6px 6px 0; cursor:pointer; }
+  button.sec { background:#7f8c99; }
+  button:disabled { opacity: .5; }
+  #status { font-family: "Helvetica Neue", Arial, sans-serif; font-size: .9em; color:#555; }
+  footer { margin-top: 24px; font-size:.85em; color:#666; }
+</style>
+</head>
+<body>
+<h1>O algoritmo de seleção</h1>
+<p class="fina">Tecnologia e Sociedade · Volume 2 · Capítulo 2</p>
+<div class="quadro">
+  <strong>Como usar.</strong> O código abaixo é Python de verdade e roda aqui mesmo, no navegador, sem cadastro.
+  Altere os quatro pesos (as linhas que começam com <code>peso_</code>) e clique em <strong>Executar</strong>.
+  Se algo der errado, clique em <strong>Restaurar o original</strong>. Os candidatos são fictícios.
+</div>
+<p id="status">Carregando o Python… (na primeira vez pode levar alguns segundos)</p>
+<textarea id="codigo" spellcheck="false"># Laboratório: o algoritmo de seleção (dados fictícios)
+candidatos = [
+    # nome,      humanas, exatas, biologia, social
+    (&quot;Ana&quot;,        8.5,    6.0,    7.0,     3),
+    (&quot;Bruno&quot;,      6.0,    9.5,    7.5,     2),
+    (&quot;Carla&quot;,      7.0,    7.0,    9.5,     4),
+    (&quot;Diego&quot;,      9.5,    5.5,    6.0,     6),
+    (&quot;Elisa&quot;,      6.5,    8.5,    8.0,     1),
+    (&quot;Fábio&quot;,      7.5,    6.5,    6.5,     9),
+    (&quot;Gabi&quot;,       8.0,    7.5,    7.0,     5),
+    (&quot;Heitor&quot;,     5.5,    8.0,    6.0,    10),
+]
+VAGAS = 3
+
+peso_humanas  = 0.3
+peso_exatas   = 0.3
+peso_biologia = 0.3
+peso_social   = 0.1
+
+def pontuacao(c):
+    nome, hum, exa, bio, soc = c
+    return (hum * peso_humanas + exa * peso_exatas
+            + bio * peso_biologia + soc * peso_social)
+
+ranking = sorted(candidatos, key=pontuacao, reverse=True)
+
+print(&quot;Posição  Nome     Pontos   Resultado&quot;)
+for posicao, c in enumerate(ranking, start=1):
+    resultado = &quot;APROVADO&quot; if posicao &lt;= VAGAS else &quot;-&quot;
+    print(f&quot;{posicao:&gt;4}     {c[0]:&lt;8} {pontuacao(c):6.2f}   {resultado}&quot;)
+</textarea>
+<div>
+  <button id="executar" disabled>Executar</button>
+  <button id="restaurar" class="sec">Restaurar o original</button>
+</div>
+<h2>Resultado</h2>
+<pre id="saida"></pre>
+<footer>Laboratório Tecnologia e Sociedade · O Python roda no seu aparelho com o Pyodide; nada é enviado a nenhum servidor.</footer>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+  const original = document.getElementById('codigo').value;
+  const saida = document.getElementById('saida');
+  const status = document.getElementById('status');
+  const botao = document.getElementById('executar');
+  let py = null;
+  (async () => {
+    try {
+      py = await loadPyodide();
+      status.textContent = 'Python pronto. Altere os pesos e clique em Executar.';
+      botao.disabled = false;
+    } catch (e) {
+      status.textContent = 'Não foi possível carregar o Python. Verifique a conexão e recarregue a página.';
+    }
+  })();
+  botao.onclick = async () => {
+    saida.textContent = '';
+    let texto = '';
+    py.setStdout({ batched: (s) => { texto += s + '\n'; } });
+    py.setStderr({ batched: (s) => { texto += s + '\n'; } });
+    try {
+      await py.runPythonAsync(document.getElementById('codigo').value);
+    } catch (e) {
+      const linhas = String(e).trim().split('\n');
+      texto += '\nERRO: ' + linhas[linhas.length - 1] + '\nConfira se você apagou algum símbolo sem querer.';
+    }
+    saida.textContent = texto;
+  };
+  document.getElementById('restaurar').onclick = () => {
+    document.getElementById('codigo').value = original; saida.textContent = '';
+  };
+</script>
+</body>
+</html>
