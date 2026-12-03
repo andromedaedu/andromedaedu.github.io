@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O feed que prende · Tecnologia e Sociedade</title>
+<style>
+  :root { --azul:#1F4E79; --claro:#E8F0F8; }
+  body { font-family: Georgia, serif; max-width: 860px; margin: 0 auto; padding: 16px; color:#1a1a1a; line-height:1.5; }
+  h1, h2, button { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1 { color: var(--azul); font-size: 1.6em; margin-bottom: 4px; }
+  .fina { color:#555; margin-top:0; }
+  .quadro { background: var(--claro); border-left: 5px solid var(--azul); padding: 10px 14px; margin: 14px 0; }
+  textarea { width: 100%; box-sizing: border-box; height: 560px; font-family: Menlo, Consolas, monospace; font-size: 14px; padding: 10px; border:1px solid #a6b8cc; border-radius:4px; }
+  pre { background:#111; color:#e8e8e8; padding: 12px; border-radius:4px; min-height: 120px; white-space: pre-wrap; font-family: Menlo, Consolas, monospace; font-size: 14px; }
+  button { background: var(--azul); color:white; border:0; padding: 10px 18px; border-radius:4px; font-size: 1em; margin: 6px 6px 6px 0; cursor:pointer; }
+  button.sec { background:#7f8c99; }
+  button:disabled { opacity: .5; }
+  #status { font-family: "Helvetica Neue", Arial, sans-serif; font-size: .9em; color:#555; }
+  footer { margin-top: 24px; font-size:.85em; color:#666; }
+</style>
+</head>
+<body>
+<h1>O feed que prende</h1>
+<p class="fina">Tecnologia e Sociedade · Volume 2 · Capítulo 5</p>
+<div class="quadro">
+  <strong>Como usar.</strong> O código abaixo é Python de verdade e roda aqui mesmo, no navegador, sem cadastro. Mude o design do app no bloco <code>O DESIGN DO APP</code> (números, ou <code>True</code>/<code>False</code>) e clique em <strong>Executar</strong>. Se algo der errado, clique em <strong>Restaurar o original</strong>. O app e a pessoa são fictícios, e nenhum dado seu é usado.</div>
+<p id="status">Carregando o Python… (na primeira vez pode levar alguns segundos)</p>
+<textarea id="codigo" spellcheck="false"># O FEED QUE PRENDE: simulador de um dia de uso de um app de vídeos curtos
+# Modelo simplificado, criado para este livro.
+
+# ---- O DESIGN DO APP (mude aqui) ----
+ROLAGEM_INFINITA = True      # False: a cada 20 vídeos o feed para e pergunta "continuar?"
+REPRODUCAO_AUTOMATICA = True # True: o próximo vídeo começa sozinho
+RECOMPENSA_VARIAVEL = True   # True: vídeos "incríveis" surgem em momentos imprevisíveis
+NOTIFICACOES_POR_DIA = 20    # avisos que chamam a pessoa de volta ao app
+LEMBRETE_MINUTOS = 0         # aviso "você está aqui há X minutos" (0 = sem aviso)
+
+# ---- A PESSOA ----
+INTENCAO_MINUTOS = 10        # quanto tempo ela pretendia ficar em cada vez que abre o app
+DURACAO_VIDEO = 0.4          # minutos por vídeo (24 segundos)
+SESSOES_PROPRIAS = 4         # vezes por dia que ela abre o app por conta própria
+
+def chance_de_parar(video):
+    minutos = video * DURACAO_VIDEO
+    if minutos &lt; INTENCAO_MINUTOS:
+        chance = 0.02            # antes do tempo pretendido, quase ninguém para
+    else:
+        chance = 0.08            # depois, a vontade de parar cresce
+    if REPRODUCAO_AUTOMATICA:
+        chance = chance * 0.5    # parar exige uma ação; continuar não exige nada
+    if RECOMPENSA_VARIAVEL:
+        chance = chance * 0.6    # "e se o próximo for incrível?"
+    if not ROLAGEM_INFINITA and video % 20 == 0:
+        chance = 0.35            # um ponto de parada: o feed pergunta "continuar?"
+    if LEMBRETE_MINUTOS &gt; 0 and video == int(LEMBRETE_MINUTOS / DURACAO_VIDEO):
+        chance = 0.35            # o lembrete de tempo também é um ponto de parada
+    return chance
+
+def uma_sessao():
+    ainda_no_app = 1.0           # no início, 100% de chance de estar no app
+    videos = 0.0
+    for v in range(1, 1501):
+        videos = videos + ainda_no_app
+        ainda_no_app = ainda_no_app * (1 - chance_de_parar(v))
+    return videos                # número médio de vídeos por sessão
+
+sessoes = SESSOES_PROPRIAS + 0.25 * NOTIFICACOES_POR_DIA  # 1 em cada 4 avisos funciona
+videos_sessao = uma_sessao()
+videos_dia = videos_sessao * sessoes
+minutos_dia = videos_dia * DURACAO_VIDEO
+total = round(minutos_dia)                 # minutos inteiros por dia
+horas_ano = minutos_dia * 365 / 60
+anuncios_ano = videos_dia / 5 * 365      # 1 anúncio a cada 5 vídeos
+
+print("Minutos por sessão:", round(videos_sessao * DURACAO_VIDEO), "| pretendia:", INTENCAO_MINUTOS)
+print("Sessões por dia:", round(sessoes, 1))
+print("Tempo no app por dia:", total // 60, "h", total % 60, "min")
+print("Assuntos diferentes por dia:", round(videos_dia))
+print("Horas por ano:", round(horas_ano))
+print("Dias inteiros acordado por ano (16 h):", round(horas_ano / 16))
+print("Anúncios vistos por ano:", round(anuncios_ano))
+</textarea>
+<div>
+  <button id="executar" disabled>Executar</button>
+  <button id="restaurar" class="sec">Restaurar o original</button>
+</div>
+<h2>Resultado</h2>
+<pre id="saida"></pre>
+<footer>Laboratório Tecnologia e Sociedade · O Python roda no seu aparelho com o Pyodide; nada é enviado a nenhum servidor.</footer>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+  const original = document.getElementById('codigo').value;
+  const saida = document.getElementById('saida');
+  const status = document.getElementById('status');
+  const botao = document.getElementById('executar');
+  let py = null;
+  (async () => {
+    try {
+      py = await loadPyodide();
+      status.textContent = 'Python pronto. Faça suas alterações e clique em Executar.';
+      botao.disabled = false;
+    } catch (e) {
+      status.textContent = 'Não foi possível carregar o Python. Verifique a conexão e recarregue a página.';
+    }
+  })();
+  botao.onclick = async () => {
+    saida.textContent = '';
+    let texto = '';
+    py.setStdout({ batched: (s) => { texto += s + '\n'; } });
+    py.setStderr({ batched: (s) => { texto += s + '\n'; } });
+    try {
+      await py.runPythonAsync(document.getElementById('codigo').value);
+    } catch (e) {
+      const linhas = String(e).trim().split('\n');
+      texto += '\nERRO: ' + linhas[linhas.length - 1] + '\nConfira se você apagou algum símbolo sem querer.';
+    }
+    saida.textContent = texto;
+  };
+  document.getElementById('restaurar').onclick = () => {
+    document.getElementById('codigo').value = original; saida.textContent = '';
+  };
+</script>
+</body>
+</html>
