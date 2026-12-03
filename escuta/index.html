@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motor do app Escuta · Tecnologia e Sociedade</title>
+<style>
+  :root { --azul:#1F4E79; --claro:#E8F0F8; }
+  body { font-family: Georgia, serif; max-width: 860px; margin: 0 auto; padding: 16px; color:#1a1a1a; line-height:1.5; }
+  h1, h2, button { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1 { color: var(--azul); font-size: 1.6em; margin-bottom: 4px; }
+  .fina { color:#555; margin-top:0; }
+  .quadro { background: var(--claro); border-left: 5px solid var(--azul); padding: 10px 14px; margin: 14px 0; }
+  textarea { width: 100%; box-sizing: border-box; height: 560px; font-family: Menlo, Consolas, monospace; font-size: 14px; padding: 10px; border:1px solid #a6b8cc; border-radius:4px; }
+  pre { background:#111; color:#e8e8e8; padding: 12px; border-radius:4px; min-height: 120px; white-space: pre-wrap; font-family: Menlo, Consolas, monospace; font-size: 14px; }
+  button { background: var(--azul); color:white; border:0; padding: 10px 18px; border-radius:4px; font-size: 1em; margin: 6px 6px 6px 0; cursor:pointer; }
+  button.sec { background:#7f8c99; }
+  button:disabled { opacity: .5; }
+  #status { font-family: "Helvetica Neue", Arial, sans-serif; font-size: .9em; color:#555; }
+  footer { margin-top: 24px; font-size:.85em; color:#666; }
+</style>
+</head>
+<body>
+<h1>Motor do app Escuta</h1>
+<p class="fina">Tecnologia e Sociedade · Volume 2 · Capítulo 7</p>
+<div class="quadro">
+  <strong>Como usar.</strong> Este é o motor do protótipo do app. Troque as categorias pelas que o modelo do seu grupo reconhece, cole na lista <code>gravacoes</code> o que o modelo ouviu em cada trecho de 10 segundos e clique em <strong>Executar</strong>. <strong>Atenção:</strong> a página não guarda as alterações; copie o código para um arquivo de texto antes de fechar.</div>
+<p id="status">Carregando o Python… (na primeira vez pode levar alguns segundos)</p>
+<textarea id="codigo" spellcheck="false"># MOTOR DO APP "ESCUTA": transforma o que o modelo ouviu em um índice de biodiversidade
+# Modelo do livro para o projeto. Os grupos vão adaptar categorias, pesos e mensagens.
+import math
+
+# ---- AS CATEGORIAS QUE O SEU MODELO RECONHECE (mude aqui) ----
+# tipo: "bio" = animais; "geo" = chuva, vento, água; "antro" = som humano e de máquinas
+categorias = {
+    "sabiá":        "bio",
+    "bem-te-vi":    "bio",
+    "sapo":         "bio",
+    "cigarra":      "bio",
+    "chuva":        "geo",
+    "motor":        "antro",
+    "motosserra":   "antro",
+}
+ALERTAS = ["motosserra"]      # categorias que disparam um aviso imediato
+
+# ---- OS PESOS DO ÍNDICE (mude aqui; a soma deve dar 1) ----
+PESO_RIQUEZA = 0.5            # quantos tipos diferentes de animais foram ouvidos
+PESO_EQUILIBRIO = 0.3         # se os animais aparecem de forma equilibrada
+PESO_SILENCIO_HUMANO = 0.2    # quão pouco ruído humano havia
+
+# ---- O QUE O MODELO OUVIU: uma detecção por trecho de 10 segundos ----
+gravacoes = {
+    "Mata do parque": ["sabiá", "sabiá", "bem-te-vi", "sapo", "cigarra", "cigarra",
+                       "sabiá", "chuva", "bem-te-vi", "sapo", "cigarra", "motor"],
+    "Beira da avenida": ["motor", "motor", "bem-te-vi", "motor", "motor", "motor",
+                         "bem-te-vi", "motor", "motor", "cigarra", "motor", "motor"],
+}
+
+def indice(deteccoes):
+    bio = [d for d in deteccoes if categorias.get(d) == "bio"]
+    antro = [d for d in deteccoes if categorias.get(d) == "antro"]
+    tipos_bio = sorted(set(bio))
+    total_tipos = sum(1 for c in categorias.values() if c == "bio")
+    riqueza = len(tipos_bio) / total_tipos                      # de 0 a 1
+    if len(tipos_bio) &gt; 1:                                      # índice de Shannon normalizado
+        h = -sum((bio.count(e) / len(bio)) * math.log(bio.count(e) / len(bio)) for e in tipos_bio)
+        equilibrio = h / math.log(len(tipos_bio))
+    else:
+        equilibrio = 0
+    silencio = 1 - len(antro) / len(deteccoes)
+    valor = 100 * (PESO_RIQUEZA * riqueza + PESO_EQUILIBRIO * equilibrio + PESO_SILENCIO_HUMANO * silencio)
+    return round(valor), tipos_bio, round(riqueza, 2), round(equilibrio, 2), round(silencio, 2)
+
+for lugar, deteccoes in gravacoes.items():
+    valor, tipos, r, e, s = indice(deteccoes)
+    print("==", lugar, "==")
+    print("Animais ouvidos:", ", ".join(tipos) if tipos else "nenhum")
+    print("Riqueza:", r, "| Equilíbrio:", e, "| Silêncio humano:", s)
+    if valor &gt;= 70:
+        nivel = "alto"
+    elif valor &gt;= 40:
+        nivel = "médio"
+    else:
+        nivel = "baixo"
+    print("ÍNDICE ESCUTA:", valor, "de 100 · nível", nivel)
+    for a in ALERTAS:
+        if a in deteccoes:
+            print("ALERTA: som de", a, "detectado! Avise a fiscalização.")
+    print()
+</textarea>
+<div>
+  <button id="executar" disabled>Executar</button>
+  <button id="restaurar" class="sec">Restaurar o original</button>
+</div>
+<h2>Resultado</h2>
+<pre id="saida"></pre>
+<footer>Laboratório Tecnologia e Sociedade · O Python roda no seu aparelho com o Pyodide; nada é enviado a nenhum servidor.</footer>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+  const original = document.getElementById('codigo').value;
+  const saida = document.getElementById('saida');
+  const status = document.getElementById('status');
+  const botao = document.getElementById('executar');
+  let py = null;
+  (async () => {
+    try {
+      py = await loadPyodide();
+      status.textContent = 'Python pronto. Faça suas alterações e clique em Executar.';
+      botao.disabled = false;
+    } catch (e) {
+      status.textContent = 'Não foi possível carregar o Python. Verifique a conexão e recarregue a página.';
+    }
+  })();
+  botao.onclick = async () => {
+    saida.textContent = '';
+    let texto = '';
+    py.setStdout({ batched: (s) => { texto += s + '\n'; } });
+    py.setStderr({ batched: (s) => { texto += s + '\n'; } });
+    try {
+      await py.runPythonAsync(document.getElementById('codigo').value);
+    } catch (e) {
+      const linhas = String(e).trim().split('\n');
+      texto += '\nERRO: ' + linhas[linhas.length - 1] + '\nConfira se você apagou algum símbolo sem querer.';
+    }
+    saida.textContent = texto;
+  };
+  document.getElementById('restaurar').onclick = () => {
+    document.getElementById('codigo').value = original; saida.textContent = '';
+  };
+</script>
+</body>
+</html>
