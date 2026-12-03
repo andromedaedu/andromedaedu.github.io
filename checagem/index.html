@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O motor do app contra a desinformação · Tecnologia e Sociedade</title>
+<style>
+  :root { --azul:#1F4E79; --claro:#E8F0F8; }
+  body { font-family: Georgia, serif; max-width: 860px; margin: 0 auto; padding: 16px; color:#1a1a1a; line-height:1.5; }
+  h1, h2, button { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1 { color: var(--azul); font-size: 1.6em; margin-bottom: 4px; }
+  .fina { color:#555; margin-top:0; }
+  .quadro { background: var(--claro); border-left: 5px solid var(--azul); padding: 10px 14px; margin: 14px 0; }
+  textarea { width: 100%; box-sizing: border-box; height: 620px; font-family: Menlo, Consolas, monospace; font-size: 14px; padding: 10px; border:1px solid #a6b8cc; border-radius:4px; }
+  pre { background:#111; color:#e8e8e8; padding: 12px; border-radius:4px; min-height: 120px; white-space: pre-wrap; font-family: Menlo, Consolas, monospace; font-size: 14px; }
+  button { background: var(--azul); color:white; border:0; padding: 10px 18px; border-radius:4px; font-size: 1em; margin: 6px 6px 6px 0; cursor:pointer; }
+  button.sec { background:#7f8c99; }
+  button:disabled { opacity: .5; }
+  #status { font-family: "Helvetica Neue", Arial, sans-serif; font-size: .9em; color:#555; }
+  footer { margin-top: 24px; font-size:.85em; color:#666; }
+</style>
+</head>
+<body>
+<h1>O motor do app contra a desinformação</h1>
+<p class="fina">Tecnologia e Sociedade · Volume 2 · Capítulo 4</p>
+<div class="quadro">
+  <strong>Como usar.</strong> Este é o modelo do "motor" do app do seu projeto. Personalize os <strong>sinais de alerta</strong>, os <strong>pesos</strong>, as <strong>respostas</strong> e as <strong>mensagens de teste</strong>, e clique em <strong>Executar</strong>. Se algo der errado, clique em <strong>Restaurar o original</strong>. Dica: copie seu código para um arquivo de texto antes de fechar a página, porque ela não guarda suas alterações.</div>
+<p id="status">Carregando o Python… (na primeira vez pode levar alguns segundos)</p>
+<textarea id="codigo" spellcheck="false"># Projeto: o &quot;motor&quot; do app contra a desinformação (modelo para personalizar)
+# Este programa NÃO decide o que é verdade. Ele procura SINAIS DE ALERTA
+# que costumam aparecer em mensagens enganosas e sugere o que fazer.
+
+# 1. SINAIS DE ALERTA: (nome do sinal, palavras que o denunciam, peso)
+sinais = [
+    (&quot;Pede pressa ou repasse&quot;, [&quot;urgente&quot;, &quot;repasse&quot;, &quot;compartilhe&quot;, &quot;divulgue&quot;, &quot;antes que apaguem&quot;], 3),
+    (&quot;Promete dinheiro ou prêmio&quot;, [&quot;pix&quot;, &quot;ganhe&quot;, &quot;grátis&quot;, &quot;prêmio&quot;, &quot;resgate&quot;], 3),
+    (&quot;Autoridade vaga&quot;, [&quot;um médico disse&quot;, &quot;especialistas afirmam&quot;, &quot;meu primo que trabalha&quot;, &quot;fontes dizem&quot;], 2),
+    (&quot;Mudança no processo eleitoral&quot;, [&quot;eleição foi adiada&quot;, &quot;votar pelo celular&quot;, &quot;votar pela internet&quot;, &quot;urna&quot;], 3),
+    (&quot;Pede seus dados&quot;, [&quot;informe seus dados&quot;, &quot;seu cpf&quot;, &quot;sua senha&quot;, &quot;clique no link&quot;], 3),
+]
+PESO_MAIUSCULAS = 1    # muitas palavras em MAIÚSCULAS
+PESO_EXCLAMACOES = 1   # &quot;!!!&quot;
+
+# 2. O QUE O APP RESPONDE EM CADA NÍVEL
+respostas = {
+    &quot;baixo&quot;: &quot;Poucos sinais de alerta. Mesmo assim, confira a fonte antes de repassar.&quot;,
+    &quot;médio&quot;: &quot;Atenção: PARE antes de repassar. Procure a mesma notícia em um site confiável.&quot;,
+    &quot;alto&quot;:  &quot;Alerta alto! Não repasse. Procure a checagem em agências como Lupa, Aos Fatos ou Comprova, ou no site do TSE.&quot;,
+}
+
+# 3. MENSAGENS DE TESTE (todas fictícias)
+mensagens = [
+    &quot;URGENTE!!! A eleição foi ADIADA para segunda-feira. Repasse para todos os grupos antes que apaguem!!!&quot;,
+    &quot;Ganhe um PIX de R$ 500 do governo! Clique no link e informe seus dados. Compartilhe!&quot;,
+    &quot;Um médico disse que água com limão cura a gripe em uma hora. Divulgue!&quot;,
+    &quot;Seu local de votação pode ter mudado. Confira no site oficial da Justiça Eleitoral.&quot;,
+    &quot;Reunião de pais na quinta-feira, às 19h, no auditório da escola.&quot;,
+    &quot;Urgente: amanhã não haverá aula por causa da chuva forte. Repasse aos outros pais.&quot;,
+]
+
+# ---------------- o motor ----------------
+def analisar(texto):
+    minusculo = texto.lower()
+    pontos = 0
+    encontrados = []
+    for nome, palavras, peso in sinais:
+        for palavra in palavras:
+            if palavra in minusculo:
+                pontos += peso
+                encontrados.append(nome)
+                break                       # conta cada sinal uma vez só
+    maiusculas = [p for p in texto.split() if len(p) &gt; 3 and p.isupper()]
+    if len(maiusculas) &gt;= 2:
+        pontos += PESO_MAIUSCULAS
+        encontrados.append(&quot;Muitas MAIÚSCULAS&quot;)
+    if &quot;!!!&quot; in texto:
+        pontos += PESO_EXCLAMACOES
+        encontrados.append(&quot;Exclamações em excesso&quot;)
+    if pontos &gt;= 6:
+        nivel = &quot;alto&quot;
+    elif pontos &gt;= 3:
+        nivel = &quot;médio&quot;
+    else:
+        nivel = &quot;baixo&quot;
+    return pontos, nivel, encontrados
+
+for i, m in enumerate(mensagens, start=1):
+    pontos, nivel, encontrados = analisar(m)
+    print(f&quot;Mensagem {i}: {m}&quot;)
+    print(f&quot;   Sinais: {&#x27;, &#x27;.join(encontrados) if encontrados else &#x27;nenhum&#x27;}&quot;)
+    print(f&quot;   Pontos: {pontos}   Nível: {nivel.upper()}&quot;)
+    print(f&quot;   O app diz: {respostas[nivel]}&quot;)
+    print()
+</textarea>
+<div>
+  <button id="executar" disabled>Executar</button>
+  <button id="restaurar" class="sec">Restaurar o original</button>
+</div>
+<h2>Resultado</h2>
+<pre id="saida"></pre>
+<footer>Laboratório Tecnologia e Sociedade · O Python roda no seu aparelho com o Pyodide; nada é enviado a nenhum servidor.</footer>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+  const original = document.getElementById('codigo').value;
+  const saida = document.getElementById('saida');
+  const status = document.getElementById('status');
+  const botao = document.getElementById('executar');
+  let py = null;
+  (async () => {
+    try {
+      py = await loadPyodide();
+      status.textContent = 'Python pronto. Faça suas alterações e clique em Executar.';
+      botao.disabled = false;
+    } catch (e) {
+      status.textContent = 'Não foi possível carregar o Python. Verifique a conexão e recarregue a página.';
+    }
+  })();
+  botao.onclick = async () => {
+    saida.textContent = '';
+    let texto = '';
+    py.setStdout({ batched: (s) => { texto += s + '\n'; } });
+    py.setStderr({ batched: (s) => { texto += s + '\n'; } });
+    try {
+      await py.runPythonAsync(document.getElementById('codigo').value);
+    } catch (e) {
+      const linhas = String(e).trim().split('\n');
+      texto += '\nERRO: ' + linhas[linhas.length - 1] + '\nConfira se você apagou algum símbolo sem querer.';
+    }
+    saida.textContent = texto;
+  };
+  document.getElementById('restaurar').onclick = () => {
+    document.getElementById('codigo').value = original; saida.textContent = '';
+  };
+</script>
+</body>
+</html>
