@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O estádio vigiado · Tecnologia e Sociedade</title>
+<style>
+  :root { --azul:#1F4E79; --claro:#E8F0F8; }
+  body { font-family: Georgia, serif; max-width: 860px; margin: 0 auto; padding: 16px; color:#1a1a1a; line-height:1.5; }
+  h1, h2, button { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1 { color: var(--azul); font-size: 1.6em; margin-bottom: 4px; }
+  .fina { color:#555; margin-top:0; }
+  .quadro { background: var(--claro); border-left: 5px solid var(--azul); padding: 10px 14px; margin: 14px 0; }
+  textarea { width: 100%; box-sizing: border-box; height: 560px; font-family: Menlo, Consolas, monospace; font-size: 14px; padding: 10px; border:1px solid #a6b8cc; border-radius:4px; }
+  pre { background:#111; color:#e8e8e8; padding: 12px; border-radius:4px; min-height: 120px; white-space: pre-wrap; font-family: Menlo, Consolas, monospace; font-size: 14px; }
+  button { background: var(--azul); color:white; border:0; padding: 10px 18px; border-radius:4px; font-size: 1em; margin: 6px 6px 6px 0; cursor:pointer; }
+  button.sec { background:#7f8c99; }
+  button:disabled { opacity: .5; }
+  #status { font-family: "Helvetica Neue", Arial, sans-serif; font-size: .9em; color:#555; }
+  footer { margin-top: 24px; font-size:.85em; color:#666; }
+</style>
+</head>
+<body>
+<h1>O estádio vigiado</h1>
+<p class="fina">Tecnologia e Sociedade · Volume 2 · Capítulo 6</p>
+<div class="quadro">
+  <strong>Como usar.</strong> O código abaixo é Python de verdade e roda aqui mesmo, no navegador, sem cadastro. Mude o sistema no bloco <code>O SISTEMA</code> (números, ou <code>True</code>/<code>False</code>) e clique em <strong>Executar</strong>. Se algo der errado, clique em <strong>Restaurar o original</strong>. Nenhuma imagem é usada: o estádio, as pessoas e os números são fictícios.</div>
+<p id="status">Carregando o Python… (na primeira vez pode levar alguns segundos)</p>
+<textarea id="codigo" spellcheck="false"># O ESTÁDIO: um sistema de reconhecimento facial procura foragidos na torcida
+# Modelo simplificado, criado para este livro. Pessoas e números são fictícios.
+
+# ---- O CENÁRIO ----
+PUBLICO = 50000              # pessoas que entram no estádio
+PROCURADOS_PRESENTES = 10    # foragidos que estão, de fato, na torcida
+PROPORCAO_GRUPO_B = 0.5      # parte do público que pertence ao grupo B
+JOGOS_NA_TEMPORADA = 19      # jogos em casa no campeonato
+
+# ---- O SISTEMA (mude aqui) ----
+LIMIAR = 0.80                # semelhança mínima para soar o alarme (de 0.60 a 0.99)
+MULTIPLICADOR_ERRO_B = 10    # quantas vezes o sistema erra mais com o grupo B
+VALIDACAO_HUMANA = False     # True: uma pessoa confere cada alarme antes da abordagem
+ACERTO_DA_VALIDACAO = 0.8    # parte dos alarmes falsos que a conferência descarta
+
+def taxa_falso_positivo(limiar):
+    # chance de um inocente do grupo A ser confundido com um procurado
+    return 0.001 * 10 ** ((0.80 - limiar) * 10)
+
+def taxa_falso_negativo(limiar):
+    # chance de um procurado de verdade passar sem ser reconhecido
+    return min(0.99, 0.02 * 10 ** ((limiar - 0.80) * 8))
+
+inocentes = PUBLICO - PROCURADOS_PRESENTES
+inocentes_b = inocentes * PROPORCAO_GRUPO_B
+inocentes_a = inocentes - inocentes_b
+
+fp_a = inocentes_a * taxa_falso_positivo(LIMIAR)
+fp_b = inocentes_b * min(1, taxa_falso_positivo(LIMIAR) * MULTIPLICADOR_ERRO_B)
+encontrados = PROCURADOS_PRESENTES * (1 - taxa_falso_negativo(LIMIAR))
+alarmes = fp_a + fp_b + encontrados
+
+if VALIDACAO_HUMANA:
+    abordados_a = fp_a * (1 - ACERTO_DA_VALIDACAO)
+    abordados_b = fp_b * (1 - ACERTO_DA_VALIDACAO)
+else:
+    abordados_a = fp_a
+    abordados_b = fp_b
+
+print("Alarmes em um jogo:", round(alarmes))
+print("Procurados encontrados:", round(encontrados, 1), "de", PROCURADOS_PRESENTES)
+print("Inocentes apontados como procurados:", round(fp_a + fp_b))
+print("Chance de um alarme ser um procurado de verdade:", round(100 * encontrados / alarmes, 1), "%")
+print("Inocentes abordados no jogo  | grupo A:", round(abordados_a), "| grupo B:", round(abordados_b))
+print("Inocentes abordados na temporada:", round((abordados_a + abordados_b) * JOGOS_NA_TEMPORADA))
+</textarea>
+<div>
+  <button id="executar" disabled>Executar</button>
+  <button id="restaurar" class="sec">Restaurar o original</button>
+</div>
+<h2>Resultado</h2>
+<pre id="saida"></pre>
+<footer>Laboratório Tecnologia e Sociedade · O Python roda no seu aparelho com o Pyodide; nada é enviado a nenhum servidor.</footer>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+  const original = document.getElementById('codigo').value;
+  const saida = document.getElementById('saida');
+  const status = document.getElementById('status');
+  const botao = document.getElementById('executar');
+  let py = null;
+  (async () => {
+    try {
+      py = await loadPyodide();
+      status.textContent = 'Python pronto. Faça suas alterações e clique em Executar.';
+      botao.disabled = false;
+    } catch (e) {
+      status.textContent = 'Não foi possível carregar o Python. Verifique a conexão e recarregue a página.';
+    }
+  })();
+  botao.onclick = async () => {
+    saida.textContent = '';
+    let texto = '';
+    py.setStdout({ batched: (s) => { texto += s + '\n'; } });
+    py.setStderr({ batched: (s) => { texto += s + '\n'; } });
+    try {
+      await py.runPythonAsync(document.getElementById('codigo').value);
+    } catch (e) {
+      const linhas = String(e).trim().split('\n');
+      texto += '\nERRO: ' + linhas[linhas.length - 1] + '\nConfira se você apagou algum símbolo sem querer.';
+    }
+    saida.textContent = texto;
+  };
+  document.getElementById('restaurar').onclick = () => {
+    document.getElementById('codigo').value = original; saida.textContent = '';
+  };
+</script>
+</body>
+</html>
