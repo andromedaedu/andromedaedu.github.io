@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O simulador de boatos · Tecnologia e Sociedade</title>
+<style>
+  :root { --azul:#1F4E79; --claro:#E8F0F8; }
+  body { font-family: Georgia, serif; max-width: 860px; margin: 0 auto; padding: 16px; color:#1a1a1a; line-height:1.5; }
+  h1, h2, button { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1 { color: var(--azul); font-size: 1.6em; margin-bottom: 4px; }
+  .fina { color:#555; margin-top:0; }
+  .quadro { background: var(--claro); border-left: 5px solid var(--azul); padding: 10px 14px; margin: 14px 0; }
+  textarea { width: 100%; box-sizing: border-box; height: 560px; font-family: Menlo, Consolas, monospace; font-size: 14px; padding: 10px; border:1px solid #a6b8cc; border-radius:4px; }
+  pre { background:#111; color:#e8e8e8; padding: 12px; border-radius:4px; min-height: 120px; white-space: pre-wrap; font-family: Menlo, Consolas, monospace; font-size: 14px; }
+  button { background: var(--azul); color:white; border:0; padding: 10px 18px; border-radius:4px; font-size: 1em; margin: 6px 6px 6px 0; cursor:pointer; }
+  button.sec { background:#7f8c99; }
+  button:disabled { opacity: .5; }
+  #status { font-family: "Helvetica Neue", Arial, sans-serif; font-size: .9em; color:#555; }
+  footer { margin-top: 24px; font-size:.85em; color:#666; }
+</style>
+</head>
+<body>
+<h1>O simulador de boatos</h1>
+<p class="fina">Tecnologia e Sociedade · Volume 2 · Capítulo 4</p>
+<div class="quadro">
+  <strong>Como usar.</strong> O código abaixo é Python de verdade e roda aqui mesmo, no navegador, sem cadastro. Mude as regras no bloco <code>AS REGRAS QUE VOCÊ PODE MUDAR</code> (números, ou <code>True</code>/<code>False</code>) e clique em <strong>Executar</strong>. Se algo der errado, clique em <strong>Restaurar o original</strong>. A cidade, o boato e o aviso são fictícios.</div>
+<p id="status">Carregando o Python… (na primeira vez pode levar alguns segundos)</p>
+<textarea id="codigo" spellcheck="false"># Laboratório: o simulador de boatos (modelo simplificado)
+# Uma cidade fictícia com 200 pessoas. Na hora 0, três pessoas recebem um BOATO
+# (&quot;A eleição foi adiada para segunda-feira&quot;) e outras três recebem um
+# AVISO VERDADEIRO (&quot;Seu local de votação mudou: confira no site do TRE&quot;).
+import math
+
+# ---------- AS REGRAS QUE VOCÊ PODE MUDAR ----------
+LIMITE_ENCAMINHAMENTO = 5   # para quantas conversas cada pessoa pode encaminhar de uma vez
+IMPULSO_ALGORITMO = 1.0     # 0 = feed cronológico; 1 = o algoritmo empurra o que gera reação
+HORA_CHECAGEM = 24          # depois de quantas horas a checagem do boato começa a circular
+ROTULO = False              # True = a plataforma marca o boato como &quot;conteúdo contestado&quot;
+REMOVER = False             # True = a plataforma apaga o boato quando sai a checagem
+ERRO_MODERACAO = 0.2        # parte do aviso verdadeiro que a moderação apaga por engano
+# ----------------------------------------------------
+
+PESSOAS = 200
+HORAS = 48
+
+def espalhar(chance_base, emocao, eh_boato):
+    viram = 3.0
+    acreditaram = 3.0
+    ativos = [3.0]                       # quem acreditou em cada hora (compartilha por 6 horas)
+    for hora in range(1, HORAS + 1):
+        if eh_boato and REMOVER and hora &gt;= HORA_CHECAGEM:
+            break                        # o boato foi apagado
+        alcance = LIMITE_ENCAMINHAMENTO + IMPULSO_ALGORITMO * emocao * 6
+        if not eh_boato and REMOVER and hora &gt;= HORA_CHECAGEM:
+            alcance = alcance * (1 - ERRO_MODERACAO)   # moderação apaga parte do aviso
+        chance = chance_base
+        if eh_boato and hora &gt;= HORA_CHECAGEM:
+            chance = chance * 0.5        # a checagem circula: menos gente acredita
+            if ROTULO:
+                chance = chance * 0.5    # o rótulo reduz ainda mais
+        compartilhando = sum(ativos[-6:])
+        envios = compartilhando * 0.08 * alcance
+        nao_viram = PESSOAS - viram
+        novos_viram = nao_viram * (1 - math.exp(-envios / PESSOAS))
+        novos_acreditaram = novos_viram * chance
+        viram += novos_viram
+        acreditaram += novos_acreditaram
+        ativos.append(novos_acreditaram)
+    return round(viram), round(acreditaram)
+
+viu_b, acreditou_b = espalhar(0.5, 1.0, True)
+viu_a, recebeu_a = espalhar(0.8, 0.4, False)
+
+print(&quot;REGRAS:&quot;, f&quot;limite={LIMITE_ENCAMINHAMENTO}&quot;, f&quot;algoritmo={IMPULSO_ALGORITMO}&quot;,
+      f&quot;checagem={HORA_CHECAGEM}h&quot;, f&quot;rótulo={ROTULO}&quot;, f&quot;remover={REMOVER}&quot;)
+print()
+print(f&quot;BOATO  chegou a {viu_b:&gt;3} pessoas; acreditaram {acreditou_b:&gt;3} ({100 * acreditou_b / PESSOAS:.0f}% da cidade)&quot;)
+print(f&quot;AVISO  chegou a {viu_a:&gt;3} pessoas; ficaram bem informadas {recebeu_a:&gt;3} ({100 * recebeu_a / PESSOAS:.0f}%)&quot;)
+</textarea>
+<div>
+  <button id="executar" disabled>Executar</button>
+  <button id="restaurar" class="sec">Restaurar o original</button>
+</div>
+<h2>Resultado</h2>
+<pre id="saida"></pre>
+<footer>Laboratório Tecnologia e Sociedade · O Python roda no seu aparelho com o Pyodide; nada é enviado a nenhum servidor.</footer>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+  const original = document.getElementById('codigo').value;
+  const saida = document.getElementById('saida');
+  const status = document.getElementById('status');
+  const botao = document.getElementById('executar');
+  let py = null;
+  (async () => {
+    try {
+      py = await loadPyodide();
+      status.textContent = 'Python pronto. Faça suas alterações e clique em Executar.';
+      botao.disabled = false;
+    } catch (e) {
+      status.textContent = 'Não foi possível carregar o Python. Verifique a conexão e recarregue a página.';
+    }
+  })();
+  botao.onclick = async () => {
+    saida.textContent = '';
+    let texto = '';
+    py.setStdout({ batched: (s) => { texto += s + '\n'; } });
+    py.setStderr({ batched: (s) => { texto += s + '\n'; } });
+    try {
+      await py.runPythonAsync(document.getElementById('codigo').value);
+    } catch (e) {
+      const linhas = String(e).trim().split('\n');
+      texto += '\nERRO: ' + linhas[linhas.length - 1] + '\nConfira se você apagou algum símbolo sem querer.';
+    }
+    saida.textContent = texto;
+  };
+  document.getElementById('restaurar').onclick = () => {
+    document.getElementById('codigo').value = original; saida.textContent = '';
+  };
+</script>
+</body>
+</html>
