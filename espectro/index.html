@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O que o computador ouve · Tecnologia e Sociedade</title>
+<style>
+  :root { --azul:#1F4E79; --claro:#E8F0F8; }
+  body { font-family: Georgia, serif; max-width: 860px; margin: 0 auto; padding: 16px; color:#1a1a1a; line-height:1.5; }
+  h1, h2, button { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1 { color: var(--azul); font-size: 1.6em; margin-bottom: 4px; }
+  .fina { color:#555; margin-top:0; }
+  .quadro { background: var(--claro); border-left: 5px solid var(--azul); padding: 10px 14px; margin: 14px 0; }
+  textarea { width: 100%; box-sizing: border-box; height: 560px; font-family: Menlo, Consolas, monospace; font-size: 14px; padding: 10px; border:1px solid #a6b8cc; border-radius:4px; }
+  pre { background:#111; color:#e8e8e8; padding: 12px; border-radius:4px; min-height: 120px; white-space: pre-wrap; font-family: Menlo, Consolas, monospace; font-size: 14px; }
+  button { background: var(--azul); color:white; border:0; padding: 10px 18px; border-radius:4px; font-size: 1em; margin: 6px 6px 6px 0; cursor:pointer; }
+  button.sec { background:#7f8c99; }
+  button:disabled { opacity: .5; }
+  #status { font-family: "Helvetica Neue", Arial, sans-serif; font-size: .9em; color:#555; }
+  footer { margin-top: 24px; font-size:.85em; color:#666; }
+</style>
+</head>
+<body>
+<h1>O que o computador ouve</h1>
+<p class="fina">Tecnologia e Sociedade · Volume 2 · Capítulo 7</p>
+<div class="quadro">
+  <strong>Como usar.</strong> O código abaixo é Python de verdade e roda aqui mesmo, no navegador, sem cadastro. Mude os valores nos blocos <code>PARTE A</code> e <code>PARTE B</code> e clique em <strong>Executar</strong>. Se algo der errado, clique em <strong>Restaurar o original</strong>. Os sons são sintéticos, criados para o livro; nenhum microfone é usado.</div>
+<p id="status">Carregando o Python… (na primeira vez pode levar alguns segundos)</p>
+<textarea id="codigo" spellcheck="false"># O QUE O COMPUTADOR OUVE: timbre, Fourier e paisagens sonoras
+# Sons sintéticos, criados para este livro.
+import numpy as np
+
+TAXA = 22050          # amostras por segundo
+DURACAO = 1.0         # segundos
+t = np.arange(int(TAXA * DURACAO)) / TAXA
+
+# ---- PARTE A: O TIMBRE (mude aqui) ----
+NOTA = 440            # frequência fundamental, em hertz (lá)
+HARMONICOS = [1.0, 0.0, 0.33, 0.0, 0.2, 0.0, 0.14]   # força de cada harmônico: 1º, 2º, 3º...
+
+def sintetizar(nota, harmonicos):
+    som = np.zeros_like(t)
+    for n, forca in enumerate(harmonicos, start=1):
+        som = som + forca * np.sin(2 * np.pi * n * nota * t)
+    return som
+
+def espectro(som):
+    amplitudes = np.abs(np.fft.rfft(som)) / len(som) * 2     # a transformada de Fourier
+    frequencias = np.fft.rfftfreq(len(som), 1 / TAXA)
+    return frequencias, amplitudes
+
+def barras(frequencias, amplitudes, faixas):
+    soma = [np.sum(amplitudes[(frequencias &gt;= i) &amp; (frequencias &lt; f)]) for i, f in faixas]
+    maior = max(max(soma), 1e-9)
+    for (inicio, fim), valor in zip(faixas, soma):
+        print(f"{inicio:5.0f}-{fim:5.0f} Hz |" + "#" * round(40 * valor / maior))
+
+som = sintetizar(NOTA, HARMONICOS)
+f, a = espectro(som)
+print("PARTE A · espectro da nota", NOTA, "Hz")
+barras(f, a, [(NOTA * n - 20, NOTA * n + 20) for n in range(1, 9)])
+
+# ---- PARTE B: A PAISAGEM SONORA (mude aqui) ----
+AVES = 3          # número de espécies de aves cantando
+SAPOS = 2         # número de espécies de anfíbios
+INSETOS = 2       # número de espécies de insetos
+MOTOSSERRA = 0.0  # volume da motosserra (0 = desligada)
+VENTO = 0.02      # volume do vento
+
+rng = np.random.default_rng(7)
+def ave(k):       # assobio que sobe de tom, repetido
+    base = 2600 + 700 * k
+    canto = np.sin(2 * np.pi * (base + 900 * (t * 4 % 1)) * t)
+    return canto * ((t * 4 % 1) &lt; 0.35)
+def sapo(k):      # pulsos graves e regulares
+    return np.sin(2 * np.pi * (1700 + 300 * k) * t) * ((t * (6 + 3 * k)) % 1 &lt; 0.3)
+def inseto(k):    # chiado agudo e contínuo
+    return 0.6 * np.sin(2 * np.pi * (6000 + 1500 * k) * t) * (0.6 + 0.4 * np.sin(2 * np.pi * 40 * t))
+def motosserra(): # ronco com muitos harmônicos graves
+    return sum(np.sin(2 * np.pi * 110 * n * t) / n for n in range(1, 14))
+
+paisagem = VENTO * rng.normal(0, 1, len(t))
+for k in range(AVES): paisagem = paisagem + ave(k)
+for k in range(SAPOS): paisagem = paisagem + sapo(k)
+for k in range(INSETOS): paisagem = paisagem + inseto(k)
+paisagem = paisagem + MOTOSSERRA * motosserra()
+
+f, a = espectro(paisagem)
+print()
+print("PARTE B · espectro da paisagem")
+barras(f, a, [(0, 500), (500, 1000), (1000, 1500), (1500, 2000), (2000, 3000), (3000, 4000), (4000, 5000), (5000, 6000), (6000, 7000), (7000, 8000), (8000, 9000), (9000, 10000)])
+
+energia = a ** 2
+p = energia / energia.sum()
+entropia = -np.sum(p[p &gt; 0] * np.log2(p[p &gt; 0])) / np.log2(len(p))   # entropia espectral (0 a 1)
+antropofonia = energia[f &lt; 1500].sum()                  # faixa das máquinas
+biofonia = energia[(f &gt;= 1500) &amp; (f &lt; 11000)].sum()   # faixa dos animais
+ndsi = (biofonia - antropofonia) / (biofonia + antropofonia)        # de -1 a +1
+
+print()
+print("Entropia espectral:", round(entropia, 3))
+print("NDSI (biofonia x antropofonia):", round(ndsi, 2))
+</textarea>
+<div>
+  <button id="executar" disabled>Executar</button>
+  <button id="restaurar" class="sec">Restaurar o original</button>
+</div>
+<h2>Resultado</h2>
+<pre id="saida"></pre>
+<footer>Laboratório Tecnologia e Sociedade · O Python roda no seu aparelho com o Pyodide; nada é enviado a nenhum servidor.</footer>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+  const original = document.getElementById('codigo').value;
+  const saida = document.getElementById('saida');
+  const status = document.getElementById('status');
+  const botao = document.getElementById('executar');
+  let py = null;
+  (async () => {
+    try {
+      py = await loadPyodide();
+      status.textContent = 'Carregando a biblioteca numpy…';
+      await py.loadPackage('numpy');
+      status.textContent = 'Python pronto. Faça suas alterações e clique em Executar.';
+      botao.disabled = false;
+    } catch (e) {
+      status.textContent = 'Não foi possível carregar o Python. Verifique a conexão e recarregue a página.';
+    }
+  })();
+  botao.onclick = async () => {
+    saida.textContent = '';
+    let texto = '';
+    py.setStdout({ batched: (s) => { texto += s + '\n'; } });
+    py.setStderr({ batched: (s) => { texto += s + '\n'; } });
+    try {
+      await py.runPythonAsync(document.getElementById('codigo').value);
+    } catch (e) {
+      const linhas = String(e).trim().split('\n');
+      texto += '\nERRO: ' + linhas[linhas.length - 1] + '\nConfira se você apagou algum símbolo sem querer.';
+    }
+    saida.textContent = texto;
+  };
+  document.getElementById('restaurar').onclick = () => {
+    document.getElementById('codigo').value = original; saida.textContent = '';
+  };
+</script>
+</body>
+</html>
