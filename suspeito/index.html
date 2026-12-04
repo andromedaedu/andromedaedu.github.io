@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quem é suspeito? · Tecnologia e Sociedade</title>
+<style>
+  :root { --azul:#1F4E79; --claro:#E8F0F8; }
+  body { font-family: Georgia, serif; max-width: 860px; margin: 0 auto; padding: 16px; color:#1a1a1a; line-height:1.5; }
+  h1, h2, button { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1 { color: var(--azul); font-size: 1.6em; margin-bottom: 4px; }
+  .fina { color:#555; margin-top:0; }
+  .quadro { background: var(--claro); border-left: 5px solid var(--azul); padding: 10px 14px; margin: 14px 0; }
+  textarea { width: 100%; box-sizing: border-box; height: 560px; font-family: Menlo, Consolas, monospace; font-size: 14px; padding: 10px; border:1px solid #a6b8cc; border-radius:4px; }
+  pre { background:#111; color:#e8e8e8; padding: 12px; border-radius:4px; min-height: 120px; white-space: pre-wrap; font-family: Menlo, Consolas, monospace; font-size: 14px; }
+  button { background: var(--azul); color:white; border:0; padding: 10px 18px; border-radius:4px; font-size: 1em; margin: 6px 6px 6px 0; cursor:pointer; }
+  button.sec { background:#7f8c99; }
+  button:disabled { opacity: .5; }
+  #status { font-family: "Helvetica Neue", Arial, sans-serif; font-size: .9em; color:#555; }
+  footer { margin-top: 24px; font-size:.85em; color:#666; }
+</style>
+</head>
+<body>
+<h1>Quem é suspeito?</h1>
+<p class="fina">Tecnologia e Sociedade · Volume 2 · Capítulo 8</p>
+<div class="quadro">
+  <strong>Como usar.</strong> O código abaixo é Python de verdade e roda aqui mesmo, no navegador, sem cadastro. Mude os pesos e o limiar no bloco <code>AS REGRAS DO SISTEMA</code> e clique em <strong>Executar</strong>. Se algo der errado, clique em <strong>Restaurar o original</strong>. Nenhuma câmera é usada: as pessoas e os números são fictícios.</div>
+<p id="status">Carregando o Python… (na primeira vez pode levar alguns segundos)</p>
+<textarea id="codigo" spellcheck="false"># QUEM É "SUSPEITO"? Um sistema que lê o movimento numa praça
+# Pessoas, números e regras fictícios, criados para este livro.
+import math
+
+# ---- AS REGRAS DO SISTEMA (mude aqui) ----
+PESO_PARADO = 1.0        # pontos por minuto parado no mesmo lugar
+PESO_SENTADO = 5         # pontos se o sistema achar que a pessoa está sentada
+PESO_CURVADO = 0.05      # pontos por grau de inclinação do tronco
+PESO_OLHAR = 1.5         # pontos por vez que olha ao redor (por minuto)
+PESO_CORRER = 4          # pontos se a velocidade passar de 2 m/s
+PESO_GRUPO = 1           # pontos por pessoa a mais no grupo
+LIMIAR = 12              # a partir de quantos pontos o sistema dá o alerta
+
+# ---- O QUE A CÂMERA "VIU" (esqueleto simplificado) ----
+# ombro, quadril e joelho: coordenadas (x, y) em centímetros, com y para cima
+pessoas = [
+    # nome, ombro, quadril, joelho, min. parado, olhares/min, velocidade (m/s), pessoas no grupo, caso real?, o que fazia
+    ["Ana",     (0, 150), (0, 95), (0, 50),  14, 1, 0.0, 1, False, "esperava o ônibus"],
+    ["Bruno",   (20, 140), (0, 95), (5, 50),  2, 6, 0.5, 1, False, "entregador procurando um endereço"],
+    ["Carla",   (15, 145), (0, 95), (10, 50), 0, 1, 3.5, 1, False, "corria para pegar o ônibus"],
+    ["Davi",    (0, 120), (0, 75), (40, 75), 25, 1, 0.0, 1, False, "usuário de cadeira de rodas, conversando"],
+    ["Elisa",   (0, 150), (0, 95), (0, 50),  3, 7, 0.3, 1, False, "pessoa cega, orientando-se pelo som"],
+    ["Felipe",  (0, 150), (0, 95), (0, 50),  8, 2, 0.0, 5, False, "amigos conversando depois da aula"],
+    ["Gustavo", (45, 115), (0, 95), (5, 50), 20, 0, 0.0, 1, False, "idoso descansando, curvado"],
+    ["Hugo",    (5, 148), (0, 95), (0, 50),  9, 5, 0.2, 1, True,  "furtava bolsas"],
+]
+
+def inclinacao(ombro, quadril):
+    # ângulo do tronco em relação à vertical, em graus
+    dx = ombro[0] - quadril[0]
+    dy = ombro[1] - quadril[1]
+    return abs(math.degrees(math.atan2(dx, dy)))
+
+def sentado(quadril, joelho):
+    # se o joelho está quase na altura do quadril, a coxa está na horizontal
+    return abs(joelho[1] - quadril[1]) &lt; 15
+
+alertas, acertos, inocentes = 0, 0, 0
+for nome, ombro, quadril, joelho, parado, olhares, vel, grupo, real, verdade in pessoas:
+    pontos = PESO_PARADO * parado
+    if sentado(quadril, joelho):
+        pontos = pontos + PESO_SENTADO
+    pontos = pontos + PESO_CURVADO * inclinacao(ombro, quadril)
+    pontos = pontos + PESO_OLHAR * olhares
+    if vel &gt; 2:
+        pontos = pontos + PESO_CORRER
+    pontos = pontos + PESO_GRUPO * (grupo - 1)
+    if pontos &gt;= LIMIAR:
+        decisao = "ALERTA"
+        alertas = alertas + 1
+        if real:
+            acertos = acertos + 1
+        else:
+            inocentes = inocentes + 1
+    else:
+        decisao = "ok"
+    print(f"{nome:8s} | tronco {inclinacao(ombro, quadril):3.0f}° | pontos {pontos:5.1f} | {decisao:6s} | {verdade}")
+
+print()
+print("Alertas:", alertas, "| casos reais encontrados:", acertos, "de 1 | inocentes apontados:", inocentes)
+</textarea>
+<div>
+  <button id="executar" disabled>Executar</button>
+  <button id="restaurar" class="sec">Restaurar o original</button>
+</div>
+<h2>Resultado</h2>
+<pre id="saida"></pre>
+<footer>Laboratório Tecnologia e Sociedade · O Python roda no seu aparelho com o Pyodide; nada é enviado a nenhum servidor.</footer>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+  const original = document.getElementById('codigo').value;
+  const saida = document.getElementById('saida');
+  const status = document.getElementById('status');
+  const botao = document.getElementById('executar');
+  let py = null;
+  (async () => {
+    try {
+      py = await loadPyodide();
+      status.textContent = 'Python pronto. Faça suas alterações e clique em Executar.';
+      botao.disabled = false;
+    } catch (e) {
+      status.textContent = 'Não foi possível carregar o Python. Verifique a conexão e recarregue a página.';
+    }
+  })();
+  botao.onclick = async () => {
+    saida.textContent = '';
+    let texto = '';
+    py.setStdout({ batched: (s) => { texto += s + '\n'; } });
+    py.setStderr({ batched: (s) => { texto += s + '\n'; } });
+    try {
+      await py.runPythonAsync(document.getElementById('codigo').value);
+    } catch (e) {
+      const linhas = String(e).trim().split('\n');
+      texto += '\nERRO: ' + linhas[linhas.length - 1] + '\nConfira se você apagou algum símbolo sem querer.';
+    }
+    saida.textContent = texto;
+  };
+  document.getElementById('restaurar').onclick = () => {
+    document.getElementById('codigo').value = original; saida.textContent = '';
+  };
+</script>
+</body>
+</html>
