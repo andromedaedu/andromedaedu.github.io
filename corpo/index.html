@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motor do app Corpo Livre · Tecnologia e Sociedade</title>
+<style>
+  :root { --azul:#1F4E79; --claro:#E8F0F8; }
+  body { font-family: Georgia, serif; max-width: 860px; margin: 0 auto; padding: 16px; color:#1a1a1a; line-height:1.5; }
+  h1, h2, button { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1 { color: var(--azul); font-size: 1.6em; margin-bottom: 4px; }
+  .fina { color:#555; margin-top:0; }
+  .quadro { background: var(--claro); border-left: 5px solid var(--azul); padding: 10px 14px; margin: 14px 0; }
+  textarea { width: 100%; box-sizing: border-box; height: 560px; font-family: Menlo, Consolas, monospace; font-size: 14px; padding: 10px; border:1px solid #a6b8cc; border-radius:4px; }
+  pre { background:#111; color:#e8e8e8; padding: 12px; border-radius:4px; min-height: 120px; white-space: pre-wrap; font-family: Menlo, Consolas, monospace; font-size: 14px; }
+  button { background: var(--azul); color:white; border:0; padding: 10px 18px; border-radius:4px; font-size: 1em; margin: 6px 6px 6px 0; cursor:pointer; }
+  button.sec { background:#7f8c99; }
+  button:disabled { opacity: .5; }
+  #status { font-family: "Helvetica Neue", Arial, sans-serif; font-size: .9em; color:#555; }
+  footer { margin-top: 24px; font-size:.85em; color:#666; }
+</style>
+</head>
+<body>
+<h1>Motor do app Corpo Livre</h1>
+<p class="fina">Tecnologia e Sociedade · Volume 2 · Capítulo 8</p>
+<div class="quadro">
+  <strong>Como usar.</strong> Este é o motor do protótipo do app. Troque as classes pelas que o modelo de pose do seu grupo reconhece, cole na lista <code>sessao</code> o que o modelo viu e clique em <strong>Executar</strong>. <strong>Atenção:</strong> a página não guarda as alterações; copie o código para um arquivo de texto antes de fechar.</div>
+<p id="status">Carregando o Python… (na primeira vez pode levar alguns segundos)</p>
+<textarea id="codigo" spellcheck="false"># MOTOR DO APP "CORPO LIVRE": transforma o que o modelo de pose viu em um retorno PARA A PRÓPRIA PESSOA
+# Modelo do livro para o projeto. Os grupos vão adaptar classes, mensagens e regras.
+
+# ---- AS CLASSES QUE O SEU MODELO RECONHECE (mude aqui) ----
+# tipo: "ok" = postura adequada; "atencao" = postura que pede cuidado; "pausa" = a pessoa já está descansando
+classes = {
+    "sentado ereto":  "ok",
+    "curvado":        "atencao",
+    "cabeça baixa":   "atencao",
+    "alongando":      "pausa",
+    "fora da câmera": "pausa",
+}
+
+# ---- AS REGRAS DO APP (mude aqui) ----
+INTERVALO = 30            # segundos entre duas leituras do modelo
+ALERTA_SEGUIDO = 6        # leituras seguidas em "atencao" antes de sugerir uma mudança
+PAUSA_A_CADA = 50         # minutos de estudo antes de sugerir uma pausa
+GUARDAR_HISTORICO = False # True: guarda o resumo no aparelho; False: apaga ao fechar
+
+# ---- O QUE O MODELO VIU: uma leitura a cada 30 segundos ----
+sessao = (["sentado ereto"] * 20 + ["curvado"] * 8 + ["sentado ereto"] * 10 +
+          ["cabeça baixa"] * 12 + ["alongando"] * 4 + ["sentado ereto"] * 30 +
+          ["curvado"] * 14 + ["fora da câmera"] * 6 + ["sentado ereto"] * 16)
+
+contagem = {}
+for leitura in sessao:
+    contagem[leitura] = contagem.get(leitura, 0) + 1
+
+minutos_total = len(sessao) * INTERVALO / 60
+print("Sessão de", round(minutos_total), "minutos")
+for nome, n in contagem.items():
+    print(f"  {nome:15s} {round(100 * n / len(sessao)):3d}% do tempo")
+
+print()
+seguidas, estudo = 0, 0
+for i, leitura in enumerate(sessao):
+    minuto = round((i + 1) * INTERVALO / 60, 1)
+    tipo = classes.get(leitura, "ok")
+    if tipo == "atencao":
+        seguidas = seguidas + 1
+    else:
+        seguidas = 0
+    if seguidas == ALERTA_SEGUIDO:
+        print(f"[{minuto:5.1f} min] Que tal endireitar as costas e levantar a tela?")
+    if tipo == "pausa":
+        estudo = 0
+    else:
+        estudo = estudo + INTERVALO / 60
+    if estudo &gt;= PAUSA_A_CADA:
+        print(f"[{minuto:5.1f} min] Você está há {PAUSA_A_CADA} minutos sem pausa. Levante e alongue-se!")
+        estudo = 0
+
+print()
+if GUARDAR_HISTORICO:
+    print("Resumo guardado SÓ neste aparelho. Ninguém mais tem acesso.")
+else:
+    print("Nada foi guardado. Ao fechar o app, a sessão é apagada.")
+</textarea>
+<div>
+  <button id="executar" disabled>Executar</button>
+  <button id="restaurar" class="sec">Restaurar o original</button>
+</div>
+<h2>Resultado</h2>
+<pre id="saida"></pre>
+<footer>Laboratório Tecnologia e Sociedade · O Python roda no seu aparelho com o Pyodide; nada é enviado a nenhum servidor.</footer>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+  const original = document.getElementById('codigo').value;
+  const saida = document.getElementById('saida');
+  const status = document.getElementById('status');
+  const botao = document.getElementById('executar');
+  let py = null;
+  (async () => {
+    try {
+      py = await loadPyodide();
+      status.textContent = 'Python pronto. Faça suas alterações e clique em Executar.';
+      botao.disabled = false;
+    } catch (e) {
+      status.textContent = 'Não foi possível carregar o Python. Verifique a conexão e recarregue a página.';
+    }
+  })();
+  botao.onclick = async () => {
+    saida.textContent = '';
+    let texto = '';
+    py.setStdout({ batched: (s) => { texto += s + '\n'; } });
+    py.setStderr({ batched: (s) => { texto += s + '\n'; } });
+    try {
+      await py.runPythonAsync(document.getElementById('codigo').value);
+    } catch (e) {
+      const linhas = String(e).trim().split('\n');
+      texto += '\nERRO: ' + linhas[linhas.length - 1] + '\nConfira se você apagou algum símbolo sem querer.';
+    }
+    saida.textContent = texto;
+  };
+  document.getElementById('restaurar').onclick = () => {
+    document.getElementById('codigo').value = original; saida.textContent = '';
+  };
+</script>
+</body>
+</html>
